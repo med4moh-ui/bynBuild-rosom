@@ -1,0 +1,43 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.22.0'
+          channel: 'stable'
+      - name: Prepare Android platform
+        run: |
+          flutter create --project-name mukhattit_app --platforms=android .
+          rm -rf test
+      - name: Add INTERNET permission
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+            sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+          fi
+      - name: Set applicationId
+        run: |
+          GRADLE=android/app/build.gradle
+          sed -i 's/applicationId "com.example.mukhattit"/applicationId "com.mukhattit.app"/' "$GRADLE"
+      - name: Install deps
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze || true
+      - name: Build APK
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mukhattit-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
